@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1411">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Laufdashboard</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#0e1411;--card:#16201a;--line:#24332a;--ink:#e8efe9;--mute:#8fa496;--acc:#c8f060}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 48px;max-width:760px;margin:auto}
+h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:8px 0 2px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.tile b{display:block;font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tile span{color:var(--mute);font-size:13px}
+.tile.big{grid-column:span 2}.tile.big b{font-size:44px;color:var(--acc)}
+h2{font-size:17px;margin:24px 0 10px}
+.list{display:flex;flex-direction:column;gap:8px}
+.run{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;width:100%;color:inherit;font:inherit;text-align:left}
+.run.sel{border-color:var(--acc)}
+.run .d{font-size:15px}.run .m{color:var(--mute);font-size:13px;margin-top:2px}
+.run .k{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.chart h3{font-size:14px;color:var(--mute);font-weight:500;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+svg{width:100%;height:150px;display:block}
+svg.map{height:260px}
+.splits div{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.splits i{display:block;height:14px;border-radius:7px;background:#6fd3ff;flex:none}
+.splits em{font-style:normal;color:var(--mute);width:46px;flex:none}
+.splits small{color:var(--mute);margin-left:auto;text-align:right}
+.zone{display:flex;height:22px;border-radius:11px;overflow:hidden;margin:8px 0 10px}
+.zl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);margin:3px 0;font-variant-numeric:tabular-nums}
+.zl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.tr{display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:6px}
+.tr div{flex:1;text-align:center;font-size:11px;color:var(--mute)}
+.tr i{display:block;background:var(--acc);border-radius:6px 6px 0 0;margin-bottom:4px;opacity:.85}
+.tr b{display:block;color:var(--ink);font-size:12px;margin-bottom:3px}
+.note{color:var(--mute);font-size:12px;margin-top:22px;line-height:1.5}
+</style></head><body>
+<h1>Laufdashboard</h1>
+<div class="sub">COROS PACE Pro · alle Daten aus deinem Export</div>
+<div class="chart" style="margin-bottom:14px"><h3><span>Neuen Lauf hinzufügen</span><span id="cnt"></span></h3>
+<input type="file" id="fit" accept=".fit" multiple style="color:var(--mute);font-size:13px;width:100%">
+<div style="color:var(--mute);font-size:12px;margin-top:6px" id="msg">FIT-Dateien aus der COROS-App oder dem Training Hub (einzeln oder viele). Alles bleibt auf deinem Gerät.</div>
+<button id="rs" style="margin-top:8px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px">Alle Läufe löschen</button></div>
+<div class="grid" id="tot"></div>
+<h2>Trend über alle Läufe ab 3 km</h2>
+<div class="chart"><div class="tr" id="trp"></div></div>
+<h2>Einheiten</h2>
+<div class="list" id="list"></div>
+<h2 id="dh"></h2>
+<div class="grid" id="stats"></div>
+<div class="chart"><h3><span>Strecke</span><span id="mapv"></span></h3><svg id="map" class="map" viewBox="0 0 300 260"></svg></div>
+<div class="chart"><h3><span>Herzfrequenz</span><span id="hrv"></span></h3><svg id="c1" viewBox="0 0 300 150" preserveAspectRatio="none"></svg></div>
+<div class="chart"><h3><span>Pulszonen (Anteil der Zeit)</span><span id="zv"></span></h3><div class="zone" id="zbar"></div><div id="zlist"></div></div>
+<div class="chart"><h3><span>Pace (min/km)</span><span id="pcv"></span></h3><svg id="c2" viewBox="0 0 300 150" preserveAspectRatio="none"></svg></div>
+<div class="chart"><h3><span>Höhe (m)</span><span id="av"></span></h3><svg id="c3" viewBox="0 0 300 150" preserveAspectRatio="none"></svg></div>
+<div class="chart"><h3><span>Kadenz (Schritte/min)</span><span id="cv"></span></h3><svg id="c4" viewBox="0 0 300 150" preserveAspectRatio="none"></svg></div>
+<div class="chart"><h3><span>Laufleistung (Watt)</span><span id="pv"></span></h3><svg id="c5" viewBox="0 0 300 150" preserveAspectRatio="none"></svg></div>
+<div class="chart"><h3><span>Bodenkontaktzeit (ms)</span><span id="gv"></span></h3><svg id="c6" viewBox="0 0 300 150" preserveAspectRatio="none"></svg></div>
+<div class="chart"><h3><span>Kilometer-Splits</span><span>* = Teilstück</span></h3><div class="splits" id="spl"></div></div>
+<div class="note">Pulszonen sind eine Näherung nach deinem höchsten gemessenen Puls, nicht deine echten Coros-Zonen. Schritte pro Tag, VO2 Max, Trainingsbelastung und Schlaf stecken nicht in den Dateien.</div><script>
+let HRMAX=187;
+let RUNS=JSON.parse(localStorage.getItem("runs_v1")||"null")||[];
+const $=id=>document.getElementById(id);
+const fmtP=s=>isFinite(s)&&s>0?Math.floor(s/60)+":"+String(Math.round(s%60)).padStart(2,"0"):"–";
+const fmtT=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.round(s%60);return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")};
+const dateS=iso=>new Date(iso).toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"short"});
+const pace=r=>r.dur_s/r.dist_km;
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function totals(){
+if(!RUNS.length){$("tot").innerHTML='<div class="tile big"><b>0 km</b><span>Noch keine Läufe</span></div>';$("trp").innerHTML="";return}
+const km=RUNS.reduce((a,r)=>a+r.dist_km,0),secs=RUNS.reduce((a,r)=>a+r.dur_s,0);
+const days=new Set(RUNS.map(r=>r.start.slice(0,10))).size;
+$("tot").innerHTML=`<div class="tile big"><b>${km.toFixed(1)} km</b><span>${RUNS.length} Aufzeichnungen an ${days} Tagen</span></div>
+<div class="tile"><b>${fmtT(secs)}</b><span>Gesamtzeit</span></div><div class="tile"><b>${fmtP(secs/km)}</b><span>Ø Pace /km</span></div>
+<div class="tile"><b>${RUNS.reduce((a,r)=>a+r.cal,0)}</b><span>kcal gesamt</span></div><div class="tile"><b>${RUNS.reduce((a,r)=>a+r.asc,0)} m</b><span>Aufstieg gesamt</span></div>`;
+const T=RUNS.filter(r=>r.dist_km>=3);if(!T.length){$("trp").innerHTML="";return}
+const ps=T.map(pace),mn=Math.min(...ps),mx=Math.max(...ps);
+$("trp").innerHTML=T.map(r=>`<div><b>${fmtP(pace(r))}</b><i style="height:${60*(1-(pace(r)-mn)/(mx-mn+1e-9)*0.7)+15}px"></i>${new Date(r.start).toLocaleDateString("de-DE",{day:"numeric",month:"numeric"})}</div>`).join("");
+}
+let sel=0;
+function list(){ $("list").innerHTML=RUNS.map((r,i)=>`<button class="run ${i===sel?"sel":""}" onclick="pick(${i})"><div><div class="d">${dateS(r.start)}</div><div class="m">${fmtT(r.dur_s)} · ${fmtP(pace(r))}/km · Ø ${r.avg_hr} bpm</div></div><div class="k">${r.dist_km.toFixed(2)}<small style="font-size:12px;color:var(--mute)"> km</small></div></button>`).reverse().join("")}
+function smooth(a,k){return a.map((v,i)=>{let s=0,c=0;for(let j=Math.max(0,i-k);j<=Math.min(a.length-1,i+k);j++){s+=a[j];c++}return s/c})}
+function line(svg,pts,col,fill,flip){
+  const el=$(svg);if(pts.length<2){el.innerHTML="";return}
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs);let y0=Math.min(...ys),y1=Math.max(...ys);
+  if(y1-y0<1){y0-=1;y1+=1}
+  const X=x=>(x-x0)/(x1-x0||1)*300,Y=y=>{const t=(y-y0)/(y1-y0);return 140-(flip?1-t:t)*125};
+  const d=pts.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join("");
+  el.innerHTML=`<defs><linearGradient id="g${svg}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`+
+  (fill?`<path d="${d}L300 150L0 150Z" fill="url(#g${svg})"/>`:"")+`<path d="${d}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+}
+function series(s,idx,k,f){const a=s.filter(p=>p[idx]!=null&&(!f||f(p))).map(p=>[p[0],p[idx]]);const v=smooth(a.map(q=>q[1]),k);return a.map((p,j)=>[p[0],v[j]])}
+function rng(pts,u){if(!pts.length)return"";const v=pts.map(p=>p[1]);return Math.round(Math.min(...v))+"–"+Math.round(Math.max(...v))+" "+u}
+const ZC=["#6fd3ff","#8be28b","#e9e46a","#ffa94d","#ff6b5b"],ZN=["Z1 Locker","Z2 Grundlage","Z3 Tempo","Z4 Schwelle","Z5 Maximal"],ZB=[.7,.8,.87,.93];
+function drawMap(r){
+  const g=r.series.filter(p=>p[8]&&p[9]);const el=$("map");if(g.length<3){el.innerHTML="";return}
+  const la=g.map(p=>p[8]),lo=g.map(p=>p[9]);const c=Math.cos(avg(la)*Math.PI/180);
+  const x0=Math.min(...lo),x1=Math.max(...lo),y0=Math.min(...la),y1=Math.max(...la);
+  const w=(x1-x0)*c||1e-6,h=(y1-y0)||1e-6,sc=Math.min(270/w,230/h);
+  const ox=(300-w*sc)/2,oy=(260-h*sc)/2;
+  const P=p=>[ox+(p[9]-x0)*c*sc,oy+(y1-p[8])*sc];
+  let seg="";for(let i=1;i<g.length;i++){const a=P(g[i-1]),b=P(g[i]);const hr=g[i][2]||r.avg_hr;const z=hr/HRMAX<.7?0:hr/HRMAX<.8?1:hr/HRMAX<.87?2:hr/HRMAX<.93?3:4;
+    seg+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${ZC[z]}" stroke-width="3.2" stroke-linecap="round"/>`}
+  const s=P(g[0]),e=P(g[g.length-1]);
+  el.innerHTML=seg+`<circle cx="${s[0]}" cy="${s[1]}" r="5" fill="#fff"/><circle cx="${e[0]}" cy="${e[1]}" r="5" fill="#0e1411" stroke="#fff" stroke-width="2"/>`;
+  $("mapv").textContent="Farbe = Pulszone";
+}
+function pick(i){
+  sel=i;const r=RUNS[i];list();if(!r){$("dh").textContent="Noch keine Läufe – oben FIT-Dateien hinzufügen";["stats","zbar","zlist","spl"].forEach(k=>$(k).innerHTML="");["map","c1","c2","c3","c4","c5","c6"].forEach(k=>$(k).innerHTML="");return}const s=r.series;
+  $("dh").textContent=dateS(r.start)+" · "+r.dist_km.toFixed(2)+" km";
+  const gct=avg(s.filter(p=>p[11]).map(p=>p[11]));
+  $("stats").innerHTML=[[fmtT(r.dur_s),"Dauer"],[fmtP(pace(r)),"Ø Pace /km"],[r.avg_hr,"Ø Puls (min "+r.min_hr+" · max "+r.max_hr+")"],[r.cal,"kcal"],
+   [r.asc+" m","Aufstieg"],[r.desc+" m","Abstieg"],[r.cad,"Ø Kadenz (max "+r.maxcad+")"],[r.step_m+" m","Ø Schrittlänge"],
+   [r.power+" W","Ø Leistung"],[Math.round(gct||0)+" ms","Ø Bodenkontaktzeit"],[r.temp+" °C","Temperatur"],[r.strides,"Schritte gesamt"]].map(x=>`<div class="tile"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("");
+  drawMap(r);
+  const hr=series(s,2,1);line("c1",hr,"#ff6b5b",true);$("hrv").textContent=rng(hr,"bpm");
+  const raw=r.hrraw.map(p=>p[1]);const cnt=[0,0,0,0,0];raw.forEach(h=>{const f=h/HRMAX;cnt[f<ZB[0]?0:f<ZB[1]?1:f<ZB[2]?2:f<ZB[3]?3:4]++});
+  const tot=raw.length||1;$("zbar").innerHTML=cnt.map((c,j)=>`<div style="width:${c/tot*100}%;background:${ZC[j]}"></div>`).join("");
+  $("zlist").innerHTML=cnt.map((c,j)=>`<div class="zl"><span><i style="background:${ZC[j]}"></i>${ZN[j]}</span><span>${Math.round(c/tot*100)}% · ${fmtT(c/tot*r.timer_s)}</span></div>`).join("");
+  const sp=s.filter(p=>p[3]>0.8);const spS=smooth(sp.map(p=>p[3]),3);const pc=sp.map((p,j)=>[p[0],1000/spS[j]]).filter(p=>p[1]<900);
+  line("c2",pc,"#6fd3ff",false,true);$("pcv").textContent=pc.length?"schnellste "+fmtP(Math.min(...pc.map(p=>p[1])))+" · langsamste "+fmtP(Math.max(...pc.map(p=>p[1]))):"";
+  const al=series(s,4,0);line("c3",al,"#c8f060",true);$("av").textContent=rng(al,"m");
+  const cd=series(s,5,2,p=>p[5]>100);line("c4",cd,"#d49bff",false);$("cv").textContent=rng(cd,"spm");
+  const pw=series(s,6,2);line("c5",pw,"#ffa94d",true);$("pv").textContent=rng(pw,"W");
+  const gc=series(s,11,2);line("c6",gc,"#6fd3ff",false);$("gv").textContent=rng(gc,"ms");
+  const L=r.laps.filter(l=>l.km>0.2);const mx=Math.max(...L.map(l=>l.dur/l.km));
+  $("spl").innerHTML=L.map((l,j)=>{const p=l.dur/l.km;return `<div><em>km ${j+1}${l.km<0.95?"*":""}</em><i style="width:${p/mx*38}%"></i>${fmtP(p)}<small>${l.hr} bpm · ${l.cad} spm · ${l.pw} W</small></div>`}).join("");
+}list();pick(sel);totals();$("cnt").textContent=RUNS.length+" Aufzeichnungen";
+const BT={0:["U8",1],1:["I8",1],2:["U8",1],3:["I16",2],4:["U16",2],5:["I32",4],6:["U32",4],8:["F32",4],9:["F64",8],10:["U8",1],11:["U16",2],12:["U32",4],13:["U8",1]};
+function rd(dv,pos,t,le){switch(t){case"U8":return dv.getUint8(pos);case"I8":return dv.getInt8(pos);case"U16":return dv.getUint16(pos,le);case"I16":return dv.getInt16(pos,le);case"U32":return dv.getUint32(pos,le);case"I32":return dv.getInt32(pos,le);case"F32":return dv.getFloat32(pos,le);case"F64":return dv.getFloat64(pos,le)}return null}
+function parseFit(buf){
+  const dv=new DataView(buf),hs=dv.getUint8(0),size=dv.getUint32(4,true);let pos=hs;const end=hs+size,defs={},msgs=[];let lastTs=0;
+  const readRec=d=>{const rec={};for(const f of d.fields){const [t,bs]=BT[f.bt&31]||["U8",1];
+      if(f.bt===7){pos+=f.sz;continue}
+      if(f.sz===bs){rec[f.n]=rd(dv,pos,t,d.le)}pos+=f.sz}
+    for(const f of d.dev)pos+=f.sz;return rec};
+  while(pos<end){const h=dv.getUint8(pos++);
+    if(h&0x80){const d=defs[(h>>5)&3],off=h&31;lastTs=(lastTs&~31)+off;const r=readRec(d);r[253]=lastTs;msgs.push([d.gm,r])}
+    else if(h&0x40){const lt=h&15,hasDev=!!(h&0x20);pos++;const le=dv.getUint8(pos++)===0;const gm=dv.getUint16(pos,le);pos+=2;const nf=dv.getUint8(pos++);const fields=[];
+      for(let i=0;i<nf;i++){fields.push({n:dv.getUint8(pos),sz:dv.getUint8(pos+1),bt:dv.getUint8(pos+2)});pos+=3}
+      const dev=[];if(hasDev){const nd=dv.getUint8(pos++);for(let i=0;i<nd;i++){dev.push({sz:dv.getUint8(pos+1)});pos+=3}}
+      defs[lt]={gm,le,fields,dev}}
+    else{const d=defs[h&15];const r=readRec(d);if(r[253]!=null)lastTs=r[253];msgs.push([d.gm,r])}}
+  return msgs}
+const EP=Date.UTC(1989,11,31),SC=180/2**31,ok=v=>v!=null&&v!==65535&&v!==255&&v!==4294967295&&v!==2147483647;
+function toRun(msgs,id){
+  const s=(msgs.find(m=>m[0]===18)||[])[1];if(!s)return null;const t0=s[2];
+  const recs=msgs.filter(m=>m[0]===20).map(m=>m[1]);const ser=[],hrraw=[];let last=-99;
+  for(const r of recs){if(ok(r[3])&&r[3]>0)hrraw.push([r[253]-t0,r[3]]);const t=r[253]-t0;if(t-last<8)continue;last=t;
+    const lat=ok(r[0])?r[0]*SC:null,lon=ok(r[1])?r[1]*SC:null;
+    let pw=ok(r[7])&&r[7]<1000?r[7]:null,sl=ok(r[83])&&r[83]/10<300&&r[83]/10>30?+(r[83]/10).toFixed(1):null,gc=ok(r[85])&&r[85]/10>100&&r[85]/10<3000?Math.round(r[85]/10):null;
+    ser.push([t,+((r[5]||0)/100000).toFixed(3),ok(r[3])?r[3]:null,+((r[6]||0)/1000).toFixed(2),ok(r[2])?+(r[2]/5-500).toFixed(1):null,ok(r[4])&&r[4]?r[4]*2:null,pw,null,lat?+lat.toFixed(5):null,lon?+lon.toFixed(5):null,sl,gc])}
+  const laps=msgs.filter(m=>m[0]===19).map(m=>m[1]).map(l=>({dur:+((l[8]||l[7])/1000).toFixed(1),km:+(l[9]/100000).toFixed(3),hr:l[15],maxhr:l[16],cad:(l[17]||0)*2,pw:l[19]}));
+  const start=new Date(EP+s[2]*1000).toISOString();
+  return{id:id,start,dist_km:+(s[9]/100000).toFixed(2),dur_s:Math.round(s[7]/1000),timer_s:Math.round(s[8]/1000),avg_hr:s[16],max_hr:s[17],min_hr:s[64],cal:s[11],asc:s[22]||0,desc:s[23]||0,
+    cad:(s[18]||0)*2,maxcad:(s[19]||0)*2,power:s[20],temp:s[57],strides:s[10],step_m:s[10]?+(s[9]/100/s[10]).toFixed(2):0,laps,series:ser,hrraw:hrraw.filter((_,i)=>i%2===0)}}
+function save(){localStorage.setItem("runs_v1",JSON.stringify(RUNS))}
+function refresh(){RUNS.sort((a,b)=>a.start<b.start?-1:1);HRMAX=Math.max(187,...RUNS.map(r=>r.max_hr||0));sel=Math.max(0,RUNS.length-1);totals();list();pick(sel);$("cnt").textContent=RUNS.length+" Aufzeichnungen"}
+$("fit").addEventListener("change",async e=>{
+  let added=0,dup=0,bad=0;
+  for(const f of e.target.files){
+    try{
+      const buf=await f.arrayBuffer();const run=toRun(parseFit(buf),f.name.slice(0,12));
+      if(!run||!run.dist_km){bad++;continue}
+      if(RUNS.some(r=>r.start===run.start)){dup++;continue}
+      RUNS.push(run);added++
+    }catch(err){bad++}
+  }
+  if(added){save();refresh()}
+  $("msg").textContent=added+" neu, "+dup+" schon vorhanden, "+bad+" nicht lesbar.";e.target.value=""});
+$("rs").onclick=()=>{if(confirm("Alle Läufe löschen?")){localStorage.removeItem("runs_v1");RUNS=[];refresh()}};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
